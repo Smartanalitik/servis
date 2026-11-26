@@ -61,6 +61,9 @@
   .chk input{width:22px;height:22px;flex:none;accent-color:var(--blue)}
   .bar{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);padding:10px 12px calc(10px + env(safe-area-inset-bottom))}
   .bar .in{max-width:720px;margin:0 auto}
+  .barbtns{display:flex;gap:8px}
+  .barbtns .primary{flex:1;width:auto}
+  .clearbtn{background:#fdecec;color:var(--red);padding:15px 16px;font-size:15px;white-space:nowrap}
   .err{color:var(--red);font-size:14px;margin:0 0 8px;display:none}
   .muted{font-size:12px;color:#888}
   .overlay{position:fixed;inset:0;background:rgba(20,22,30,.55);display:none;align-items:flex-end;justify-content:center;z-index:20}
@@ -142,7 +145,10 @@
 
 <div class="bar"><div class="in">
   <p class="err" id="err"></p>
-  <button class="btn primary" id="sendBtn" type="button">Raporu Gönder</button>
+  <div class="barbtns">
+    <button class="btn clearbtn" id="clearBtn" type="button">🗑 Temizle</button>
+    <button class="btn primary" id="sendBtn" type="button">Raporu Gönder</button>
+  </div>
 </div></div>
 
 <div class="sigfull" id="sigFull">
@@ -419,9 +425,22 @@
   }
 
   function resetForm(){
+    store.del(DRAFT_KEY);
     FIELDS.forEach(function(k){ $(k).value=''; });
     $('devs').innerHTML=''; addDevice(); pads.S.clear(); pads.Y.clear(); showErr(''); $('anket').checked = !!state.surveyDefault; window.scrollTo(0,0);
   }
+
+  // ---------- Formu temizle (onaylı) ----------
+  $('clearBtn').onclick = function(){
+    var d = collect();
+    var dolu = FIELDS.some(function(k){ return d[k]; }) || d.devices.length || !pads.S.isEmpty() || !pads.Y.isEmpty();
+    if(!dolu){ showErr(''); return; }
+    openSheet('<h3>Form temizlensin mi?</h3><p>Müşteri bilgileri, cihazlar, açıklama ve imzalar silinecek. Bu işlem geri alınamaz.</p>' +
+      '<button class="btn" id="okClear" style="width:100%;background:var(--red);color:#fff;font-size:16px;padding:14px">Evet, hepsini sil</button>' +
+      '<button class="btn" style="width:100%;margin-top:8px;background:#f0f1f3" id="cancelClear">Vazgeç</button>');
+    $('cancelClear').onclick = closeSheet;
+    $('okClear').onclick = function(){ resetForm(); closeSheet(); toast('🧹 Form temizlendi'); };
+  };
 
   // ---------- Başlangıç ----------
   loadDraft();
