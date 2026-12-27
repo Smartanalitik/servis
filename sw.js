@@ -1,6 +1,6 @@
 // Formun internet yokken de açılması için uygulama dosyalarını telefonda saklar.
 // Dosyaları güncellediğinizde aşağıdaki sürüm numarasını artırın (v1 -> v2).
-const CACHE = 'sa-servis-v3';
+const CACHE = 'sa-servis-v4';
 const FILES = ['./', './index.html', './anket-gonder.html', './config.js', './manifest.json', './logo.png', './icon-192.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
