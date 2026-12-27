@@ -74,6 +74,15 @@
   .big{font-size:44px}
   .spin{width:42px;height:42px;border:4px solid #dfe6ee;border-top-color:var(--blue);border-radius:50%;animation:s 1s linear infinite;margin:10px auto}
   @keyframes s{to{transform:rotate(360deg)}}
+  .cal{border:1px solid var(--line);border-radius:10px;padding:8px;max-width:420px}
+  .calhead{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+  .calhead button{border:none;background:#f0f1f3;border-radius:8px;width:44px;height:40px;font-size:20px;color:var(--ink);cursor:pointer}
+  .calgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
+  .calgrid span{font-size:12px;color:#777;padding:4px 0}
+  .calgrid button{border:1px solid transparent;background:#f6f7f9;border-radius:8px;height:42px;font:inherit;color:var(--ink);cursor:pointer;padding:0}
+  .calgrid button.today{border-color:var(--blue)}
+  .calgrid button.on{background:var(--blue);color:#fff;font-weight:700}
+  .daysum{font-size:15px;margin:10px 0 0;line-height:1.5}
   @media (max-width:420px){.row2{grid-template-columns:1fr}}
 </style>
 </head>
@@ -93,6 +102,18 @@
     <div class="body"><label class="req" for="pin">PIN kodu</label><input id="pin" type="password" inputmode="numeric" autocomplete="off">
       <button class="btn ghost" type="button" id="pinBtn" style="margin-top:10px">Giriş</button>
       <p class="muted" style="margin:8px 0 0">PIN bu telefonda hatırlanır, bir kez girmeniz yeterli.</p></div>
+  </section>
+
+  <section class="card" id="tarihCard">
+    <h2>Servis Tarihi</h2>
+    <div class="body">
+      <p class="muted" style="margin:0 0 8px;font-size:13px">Serviste olduğunuz bütün günlere dokunun. Kaldırmak için tekrar dokunun.</p>
+      <div class="cal">
+        <div class="calhead"><button type="button" id="calPrev" aria-label="Önceki ay">‹</button><b id="calTitle"></b><button type="button" id="calNext" aria-label="Sonraki ay">›</button></div>
+        <div class="calgrid" id="calGrid"></div>
+      </div>
+      <p class="daysum" id="daySum" aria-live="polite"></p>
+    </div>
   </section>
 
   <section class="card">
@@ -138,7 +159,7 @@
       <label id="sigYLabel">Firma Yetkilisi İmzası</label>
       <div class="sigwrap"><canvas id="sigY"></canvas><span class="hint">✍️ Dokunun – müşteriye büyük ekranda imzalatın</span><button type="button" class="clr" data-pad="Y">Temizle</button></div>
       <label class="chk" id="anketRow" style="display:none"><input type="checkbox" id="anket"> <span id="anketTxt">2 saat sonra müşteriye memnuniyet anketi gönder</span></label>
-      <p class="muted" style="margin:10px 0 0">Tarih ve Sıra No gönderimde otomatik verilir.</p>
+      <p class="muted" style="margin:10px 0 0">Rapor No gönderimde otomatik verilir. Tarih, yukarıda seçtiğiniz günlerdir.</p>
     </div>
   </section>
 </main>
@@ -188,6 +209,41 @@
     del: function(k){ try { localStorage.removeItem(k); } catch(e){} }
   };
   function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
+
+  // ---------- Servis günleri (takvimden elle seçilir, birden fazla olabilir) ----------
+  var AYLAR = ['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
+  var days = [], calY, calM;
+  function p2(n){ return (n<10?'0':'')+n; }
+  function iso(y,m,d){ return y+'-'+p2(m+1)+'-'+p2(d); }
+  function todayIso(){ var t=new Date(); return iso(t.getFullYear(), t.getMonth(), t.getDate()); }
+  function trDay(s){ return s.slice(8,10)+'.'+s.slice(5,7)+'.'+s.slice(0,4); }
+  function daysText(list){ return list.map(trDay).join(', '); }
+  function renderCal(){
+    $('calTitle').textContent = AYLAR[calM]+' '+calY;
+    var first = (new Date(calY, calM, 1).getDay()+6)%7, n = new Date(calY, calM+1, 0).getDate(), today = todayIso();
+    var h = ['Pt','Sa','Ça','Pe','Cu','Ct','Pz'].map(function(g){ return '<span>'+g+'</span>'; }).join('');
+    for(var i=0;i<first;i++) h += '<i></i>';
+    for(var d=1; d<=n; d++){
+      var s = iso(calY,calM,d), on = days.indexOf(s)>=0;
+      h += '<button type="button" data-day="'+s+'" aria-pressed="'+on+'" aria-label="'+d+' '+AYLAR[calM]+' '+calY+'" class="'+(on?'on':'')+(s===today?' today':'')+'">'+d+'</button>';
+    }
+    $('calGrid').innerHTML = h;
+    $('daySum').innerHTML = days.length ? '<b>Seçilen '+days.length+' gün:</b> '+daysText(days) : '<span class="muted">Henüz gün seçilmedi.</span>';
+  }
+  function setDays(list){
+    days = (list||[]).slice().sort();
+    var ref = days.length ? days[days.length-1] : todayIso();
+    calY = +ref.slice(0,4); calM = +ref.slice(5,7)-1; renderCal();
+  }
+  function moveMonth(k){ var t = new Date(calY, calM+k, 1); calY = t.getFullYear(); calM = t.getMonth(); renderCal(); }
+  $('calPrev').onclick = function(){ moveMonth(-1); };
+  $('calNext').onclick = function(){ moveMonth(1); };
+  $('calGrid').addEventListener('click', function(e){
+    var s = e.target.getAttribute && e.target.getAttribute('data-day'); if(!s) return;
+    var i = days.indexOf(s); if(i>=0) days.splice(i,1); else days.push(s);
+    days.sort(); renderCal(); saveDraft();
+    var b = $('calGrid').querySelector('[data-day="'+s+'"]'); if(b) b.focus({ preventScroll:true });
+  });
 
   // ---------- Cihaz satırları ----------
   function addDevice(model, seri){
@@ -306,11 +362,12 @@
 
   // ---------- Taslak (bağlantı koparsa kaybolmasın) ----------
   var FIELDS = ['firma','adres','yetkili','email','telefon','aciklama','imzaYetkiliAd'];
-  function collect(){ var d={}; FIELDS.forEach(function(k){ d[k]=$(k).value.trim(); }); d.personel=$('personel').value; d.devices=devices(); d.anket=$('anket').checked && state.surveyEnabled; return d; }
+  function collect(){ var d={}; FIELDS.forEach(function(k){ d[k]=$(k).value.trim(); }); d.personel=$('personel').value; d.devices=devices(); d.gunler=days.slice(); d.anket=$('anket').checked && state.surveyEnabled; return d; }
   function saveDraft(){ store.set(DRAFT_KEY, JSON.stringify(collect())); }
   function loadDraft(){
     var raw = store.get(DRAFT_KEY), d=null; try{ d = raw && JSON.parse(raw); }catch(e){}
     if(d){ FIELDS.forEach(function(k){ if(d[k]) $(k).value=d[k]; }); }
+    setDays(d && d.gunler);
     var list = d && d.devices && d.devices.length ? d.devices : [{}];
     list.forEach(function(x){ addDevice(x.model, x.seri); });
   }
@@ -320,6 +377,7 @@
   function showErr(m){ var e=$('err'); e.textContent=m||''; e.style.display=m?'block':'none'; }
   function validate(d){
     if(state.pinRequired && !$('pin').value) return 'PIN kodunu girin.';
+    if(!d.gunler.length) return 'Servis tarihini seçin (takvimden bir veya birden fazla gün).';
     if(!d.firma) return 'Firma adı zorunlu.';
     var em = d.email.replace(/\s+/g,'').split(/[;,]/).filter(Boolean);
     if(!em.length || !em.every(function(x){ return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x); })) return 'Geçerli bir müşteri e-posta adresi girin.';
@@ -332,10 +390,12 @@
   function closeSheet(){ $('ov').style.display='none'; }
 
   $('sendBtn').onclick = function(){
-    var d = collect(), m = validate(d); showErr(m); if(m) return;
+    var d = collect(), m = validate(d); showErr(m);
+    if(m){ if(!d.gunler.length) $('tarihCard').scrollIntoView({ behavior:'smooth', block:'center' }); return; }
+    var ileri = d.gunler[d.gunler.length-1] > todayIso();
     openSheet(
       '<h3>Gönderilsin mi?</h3><div class="sum">' +
-      '<b>'+esc(d.firma)+'</b><br>Alıcı: '+esc(d.email)+'<br>Cihaz: '+d.devices.length+' adet<br>Servis Sorumlusu: '+esc(d.personel) +
+      '<b>'+esc(d.firma)+'</b><br>Servis tarihi: '+daysText(d.gunler)+(ileri?' <b style="color:var(--red)">(ileri tarihli gün var)</b>':'')+'<br>Alıcı: '+esc(d.email)+'<br>Cihaz: '+d.devices.length+' adet<br>Servis Sorumlusu: '+esc(d.personel) +
       '<br>Memnuniyet anketi: '+(d.anket?'gönderilecek ✓':'gönderilmeyecek')+'<br>İmzalar: '+(pads.S.isEmpty()?'servis ✗':'servis ✓')+' · '+(pads.Y.isEmpty()?'müşteri ✗':'müşteri ✓')+'</div>' +
       '<button class="btn primary" id="okSend">Evet, gönder</button>' +
       '<button class="btn" style="width:100%;margin-top:8px;background:#f0f1f3" id="cancelSend">Düzenlemeye dön</button>');
@@ -390,7 +450,7 @@
     $('sendBtn').disabled = false; store.del(DRAFT_KEY);
     openSheet('<div class="center"><div class="big">📥</div><h3>İnternet yok – rapor telefona kaydedildi</h3>' +
       '<p>'+esc(d.firma)+' raporu imzalarıyla birlikte saklandı. İnternet gelince <b>otomatik gönderilecek</b>; ' +
-      'rapor numarası ve tarih servisin yapıldığı ana göre verilir.</p>' +
+      'rapor numarası formu doldurduğunuz ana göre verilir, servis günleri seçtiğiniz gibi kalır.</p>' +
       '<p class="muted">Gönderim için bu sayfayı internet varken bir kez açmanız yeterli.</p>' +
       '<button class="btn primary" id="newR">Yeni rapor</button></div>');
     $('newR').onclick = function(){ resetForm(); closeSheet(); };
@@ -427,15 +487,15 @@
   function resetForm(){
     store.del(DRAFT_KEY);
     FIELDS.forEach(function(k){ $(k).value=''; });
-    $('devs').innerHTML=''; addDevice(); pads.S.clear(); pads.Y.clear(); showErr(''); $('anket').checked = !!state.surveyDefault; window.scrollTo(0,0);
+    setDays([]); $('devs').innerHTML=''; addDevice(); pads.S.clear(); pads.Y.clear(); showErr(''); $('anket').checked = !!state.surveyDefault; window.scrollTo(0,0);
   }
 
   // ---------- Formu temizle (onaylı) ----------
   $('clearBtn').onclick = function(){
     var d = collect();
-    var dolu = FIELDS.some(function(k){ return d[k]; }) || d.devices.length || !pads.S.isEmpty() || !pads.Y.isEmpty();
+    var dolu = FIELDS.some(function(k){ return d[k]; }) || d.devices.length || d.gunler.length || !pads.S.isEmpty() || !pads.Y.isEmpty();
     if(!dolu){ showErr(''); return; }
-    openSheet('<h3>Form temizlensin mi?</h3><p>Müşteri bilgileri, cihazlar, açıklama ve imzalar silinecek. Bu işlem geri alınamaz.</p>' +
+    openSheet('<h3>Form temizlensin mi?</h3><p>Servis tarihi, müşteri bilgileri, cihazlar, açıklama ve imzalar silinecek. Bu işlem geri alınamaz.</p>' +
       '<button class="btn" id="okClear" style="width:100%;background:var(--red);color:#fff;font-size:16px;padding:14px">Evet, hepsini sil</button>' +
       '<button class="btn" style="width:100%;margin-top:8px;background:#f0f1f3" id="cancelClear">Vazgeç</button>');
     $('cancelClear').onclick = closeSheet;
