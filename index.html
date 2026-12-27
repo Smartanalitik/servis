@@ -74,7 +74,12 @@
   .big{font-size:44px}
   .spin{width:42px;height:42px;border:4px solid #dfe6ee;border-top-color:var(--blue);border-radius:50%;animation:s 1s linear infinite;margin:10px auto}
   @keyframes s{to{transform:rotate(360deg)}}
-  .cal{border:1px solid var(--line);border-radius:10px;padding:8px;max-width:420px}
+  .datebox{width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left;font:inherit;line-height:1.4;padding:11px 12px;border:1px solid var(--line);border-radius:9px;background:#fff;color:var(--ink);cursor:pointer}
+  .datebox:focus{outline:2px solid var(--blue);border-color:transparent}
+  .datebox .ph{color:#757575}
+  .calfoot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px}
+  .calfoot .btn{padding:9px 18px}
+  .cal{border:1px solid var(--line);border-radius:10px;padding:8px;max-width:420px;margin-top:6px}
   .calhead{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
   .calhead button{border:none;background:#f0f1f3;border-radius:8px;width:44px;height:40px;font-size:20px;color:var(--ink);cursor:pointer}
   .calgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
@@ -82,7 +87,6 @@
   .calgrid button{border:1px solid transparent;background:#f6f7f9;border-radius:8px;height:42px;font:inherit;color:var(--ink);cursor:pointer;padding:0}
   .calgrid button.today{border-color:var(--blue)}
   .calgrid button.on{background:var(--blue);color:#fff;font-weight:700}
-  .daysum{font-size:15px;margin:10px 0 0;line-height:1.5}
   @media (max-width:420px){.row2{grid-template-columns:1fr}}
 </style>
 </head>
@@ -104,21 +108,18 @@
       <p class="muted" style="margin:8px 0 0">PIN bu telefonda hatırlanır, bir kez girmeniz yeterli.</p></div>
   </section>
 
-  <section class="card" id="tarihCard">
-    <h2>Servis Tarihi</h2>
-    <div class="body">
-      <p class="muted" style="margin:0 0 8px;font-size:13px">Serviste olduğunuz bütün günlere dokunun. Kaldırmak için tekrar dokunun.</p>
-      <div class="cal">
-        <div class="calhead"><button type="button" id="calPrev" aria-label="Önceki ay">‹</button><b id="calTitle"></b><button type="button" id="calNext" aria-label="Sonraki ay">›</button></div>
-        <div class="calgrid" id="calGrid"></div>
-      </div>
-      <p class="daysum" id="daySum" aria-live="polite"></p>
-    </div>
-  </section>
-
   <section class="card">
     <h2>Müşteri Bilgileri</h2>
     <div class="body">
+      <div id="tarihAlan">
+        <label class="req" for="tarihBtn">Servis Tarihi</label>
+        <button type="button" class="datebox" id="tarihBtn" aria-expanded="false" aria-controls="cal"><span id="daySum"></span><span aria-hidden="true">📅</span></button>
+        <div class="cal" id="cal" style="display:none">
+          <div class="calhead"><button type="button" id="calPrev" aria-label="Önceki ay">‹</button><b id="calTitle"></b><button type="button" id="calNext" aria-label="Sonraki ay">›</button></div>
+          <div class="calgrid" id="calGrid"></div>
+          <div class="calfoot"><span class="muted">Birden fazla gün seçebilirsiniz.</span><button type="button" class="btn ghost" id="calOk">Tamam</button></div>
+        </div>
+      </div>
       <label class="req" for="firma">Firma Adı</label>
       <input id="firma" list="firmaList" autocomplete="off" placeholder="Yazmaya başlayın, kayıtlı firmalar önerilir">
       <datalist id="firmaList"></datalist>
@@ -159,7 +160,7 @@
       <label id="sigYLabel">Firma Yetkilisi İmzası</label>
       <div class="sigwrap"><canvas id="sigY"></canvas><span class="hint">✍️ Dokunun – müşteriye büyük ekranda imzalatın</span><button type="button" class="clr" data-pad="Y">Temizle</button></div>
       <label class="chk" id="anketRow" style="display:none"><input type="checkbox" id="anket"> <span id="anketTxt">2 saat sonra müşteriye memnuniyet anketi gönder</span></label>
-      <p class="muted" style="margin:10px 0 0">Rapor No gönderimde otomatik verilir. Tarih, yukarıda seçtiğiniz günlerdir.</p>
+      <p class="muted" style="margin:10px 0 0">Rapor No gönderimde otomatik verilir. Servis tarihi bugün olarak gelir, yukarıdan değiştirebilirsiniz.</p>
     </div>
   </section>
 </main>
@@ -212,7 +213,8 @@
 
   // ---------- Servis günleri (takvimden elle seçilir, birden fazla olabilir) ----------
   var AYLAR = ['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
-  var days = [], calY, calM;
+  // Başlangıçta formun açıldığı gün seçili gelir; autoDay = kullanıcı tarihe henüz dokunmadı
+  var days = [], autoDay = true, calY, calM;
   function p2(n){ return (n<10?'0':'')+n; }
   function iso(y,m,d){ return y+'-'+p2(m+1)+'-'+p2(d); }
   function todayIso(){ var t=new Date(); return iso(t.getFullYear(), t.getMonth(), t.getDate()); }
@@ -228,7 +230,7 @@
       h += '<button type="button" data-day="'+s+'" aria-pressed="'+on+'" aria-label="'+d+' '+AYLAR[calM]+' '+calY+'" class="'+(on?'on':'')+(s===today?' today':'')+'">'+d+'</button>';
     }
     $('calGrid').innerHTML = h;
-    $('daySum').innerHTML = days.length ? '<b>Seçilen '+days.length+' gün:</b> '+daysText(days) : '<span class="muted">Henüz gün seçilmedi.</span>';
+    $('daySum').innerHTML = days.length ? daysText(days) : '<span class="ph">Tarih seçmek için dokunun</span>';
   }
   function setDays(list){
     days = (list||[]).slice().sort();
@@ -236,12 +238,23 @@
     calY = +ref.slice(0,4); calM = +ref.slice(5,7)-1; renderCal();
   }
   function moveMonth(k){ var t = new Date(calY, calM+k, 1); calY = t.getFullYear(); calM = t.getMonth(); renderCal(); }
+  function defaultDay(){ autoDay = true; setDays([todayIso()]); }
+  function formBos(d){ return !FIELDS.some(function(k){ return d[k]; }) && !(d.devices||[]).length; }
+  // Uygulama ertesi güne açık kaldıysa boş formdaki tarih yenilenir; doldurulmaya başlanmış formunki değişmez
+  document.addEventListener('visibilitychange', function(){
+    if(!document.hidden && autoDay && days[0] !== todayIso() && formBos(collect()) && pads.S.isEmpty() && pads.Y.isEmpty()) defaultDay();
+  });
+  function openCal(on){ $('cal').style.display = on ? '' : 'none'; $('tarihBtn').setAttribute('aria-expanded', String(!!on)); }
+  $('tarihBtn').onclick = function(){ openCal($('cal').style.display === 'none'); };
+  $('calOk').onclick = function(){ openCal(false); $('tarihBtn').focus({ preventScroll:true }); };
+  document.addEventListener('pointerdown', function(e){ if(!$('tarihAlan').contains(e.target)) openCal(false); });
+  document.addEventListener('keydown', function(e){ if(e.key === 'Escape') openCal(false); });
   $('calPrev').onclick = function(){ moveMonth(-1); };
   $('calNext').onclick = function(){ moveMonth(1); };
   $('calGrid').addEventListener('click', function(e){
     var s = e.target.getAttribute && e.target.getAttribute('data-day'); if(!s) return;
     var i = days.indexOf(s); if(i>=0) days.splice(i,1); else days.push(s);
-    days.sort(); renderCal(); saveDraft();
+    autoDay = false; days.sort(); renderCal(); saveDraft();
     var b = $('calGrid').querySelector('[data-day="'+s+'"]'); if(b) b.focus({ preventScroll:true });
   });
 
@@ -362,12 +375,13 @@
 
   // ---------- Taslak (bağlantı koparsa kaybolmasın) ----------
   var FIELDS = ['firma','adres','yetkili','email','telefon','aciklama','imzaYetkiliAd'];
-  function collect(){ var d={}; FIELDS.forEach(function(k){ d[k]=$(k).value.trim(); }); d.personel=$('personel').value; d.devices=devices(); d.gunler=days.slice(); d.anket=$('anket').checked && state.surveyEnabled; return d; }
+  function collect(){ var d={}; FIELDS.forEach(function(k){ d[k]=$(k).value.trim(); }); d.personel=$('personel').value; d.devices=devices(); d.gunler=days.slice(); d.gunOto=autoDay; d.anket=$('anket').checked && state.surveyEnabled; return d; }
   function saveDraft(){ store.set(DRAFT_KEY, JSON.stringify(collect())); }
   function loadDraft(){
     var raw = store.get(DRAFT_KEY), d=null; try{ d = raw && JSON.parse(raw); }catch(e){}
     if(d){ FIELDS.forEach(function(k){ if(d[k]) $(k).value=d[k]; }); }
-    setDays(d && d.gunler);
+    if(d && d.gunler && d.gunler.length && !(d.gunOto && formBos(d))){ autoDay = !!d.gunOto; setDays(d.gunler); }
+    else defaultDay();
     var list = d && d.devices && d.devices.length ? d.devices : [{}];
     list.forEach(function(x){ addDevice(x.model, x.seri); });
   }
@@ -377,7 +391,7 @@
   function showErr(m){ var e=$('err'); e.textContent=m||''; e.style.display=m?'block':'none'; }
   function validate(d){
     if(state.pinRequired && !$('pin').value) return 'PIN kodunu girin.';
-    if(!d.gunler.length) return 'Servis tarihini seçin (takvimden bir veya birden fazla gün).';
+    if(!d.gunler.length) return 'Servis tarihini seçin (bir veya birden fazla gün).';
     if(!d.firma) return 'Firma adı zorunlu.';
     var em = d.email.replace(/\s+/g,'').split(/[;,]/).filter(Boolean);
     if(!em.length || !em.every(function(x){ return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x); })) return 'Geçerli bir müşteri e-posta adresi girin.';
@@ -391,7 +405,7 @@
 
   $('sendBtn').onclick = function(){
     var d = collect(), m = validate(d); showErr(m);
-    if(m){ if(!d.gunler.length) $('tarihCard').scrollIntoView({ behavior:'smooth', block:'center' }); return; }
+    if(m){ if(!d.gunler.length) { openCal(true); $('tarihAlan').scrollIntoView({ behavior:'smooth', block:'center' }); } return; }
     var ileri = d.gunler[d.gunler.length-1] > todayIso();
     openSheet(
       '<h3>Gönderilsin mi?</h3><div class="sum">' +
@@ -487,13 +501,13 @@
   function resetForm(){
     store.del(DRAFT_KEY);
     FIELDS.forEach(function(k){ $(k).value=''; });
-    setDays([]); $('devs').innerHTML=''; addDevice(); pads.S.clear(); pads.Y.clear(); showErr(''); $('anket').checked = !!state.surveyDefault; window.scrollTo(0,0);
+    defaultDay(); openCal(false); $('devs').innerHTML=''; addDevice(); pads.S.clear(); pads.Y.clear(); showErr(''); $('anket').checked = !!state.surveyDefault; window.scrollTo(0,0);
   }
 
   // ---------- Formu temizle (onaylı) ----------
   $('clearBtn').onclick = function(){
     var d = collect();
-    var dolu = FIELDS.some(function(k){ return d[k]; }) || d.devices.length || d.gunler.length || !pads.S.isEmpty() || !pads.Y.isEmpty();
+    var dolu = FIELDS.some(function(k){ return d[k]; }) || d.devices.length || !autoDay || !pads.S.isEmpty() || !pads.Y.isEmpty();
     if(!dolu){ showErr(''); return; }
     openSheet('<h3>Form temizlensin mi?</h3><p>Servis tarihi, müşteri bilgileri, cihazlar, açıklama ve imzalar silinecek. Bu işlem geri alınamaz.</p>' +
       '<button class="btn" id="okClear" style="width:100%;background:var(--red);color:#fff;font-size:16px;padding:14px">Evet, hepsini sil</button>' +
